@@ -164,10 +164,10 @@
       <details>
         <summary>Optional: Push Directly to GitHub</summary>
         <div class="warning">
-          Token is kept only in memory for this browser session. Use a fine-scoped token (contents:write). Revoke it when finished. Never commit the token.
+          Device config is stored separately from your file store and is never included in tru-forge-pack.json exports. Use a fine-scoped token (Contents: Read and write) for this repository only. Revoke tokens you no longer need. URL-hash tokens are memory-only and are stripped from the address bar immediately.
         </div>
         <label for="ghRepo">Repo (owner/repo)</label>
-        <input id="ghRepo" type="text" placeholder="splashdown1/tru-cloud">
+        <input id="ghRepo" type="text" value="splashdown1/tru-forge" placeholder="owner/repo">
 
         <label for="ghBranch">Branch</label>
         <input id="ghBranch" type="text" value="main">
@@ -179,6 +179,8 @@
         <input id="ghToken" type="password" placeholder="ghp_... or github_pat_..." autocomplete="off">
 
         <div class="row">
+          <button onclick="saveDeviceCfg()">Save Device Config</button>
+          <button class="danger" onclick="clearDeviceCfg()">Clear Device Config</button>
           <button class="warn" onclick="pushToGitHub()">Push File to GitHub</button>
         </div>
       </details>
@@ -189,8 +191,61 @@
 
 <script>
 const STORAGE_KEY = "tru_forge_files_v1";
+const DEVICE_CFG_KEY = "tru_forge_device_cfg_v1";
+const DEFAULT_GITHUB_REPO = "splashdown1/tru-forge";
 let files = loadStore();
 let currentName = "";
+
+function loadDeviceCfg() {
+  try {
+    const cfg = JSON.parse(localStorage.getItem(DEVICE_CFG_KEY) || "{}");
+    document.getElementById("ghRepo").value = cfg.repo || DEFAULT_GITHUB_REPO;
+    document.getElementById("ghBranch").value = cfg.branch || "main";
+    document.getElementById("ghToken").value = cfg.token || "";
+  } catch (e) {
+    document.getElementById("ghRepo").value = DEFAULT_GITHUB_REPO;
+    document.getElementById("ghBranch").value = "main";
+  }
+}
+
+function saveDeviceCfg() {
+  const cfg = {
+    repo: document.getElementById("ghRepo").value.trim() || DEFAULT_GITHUB_REPO,
+    branch: document.getElementById("ghBranch").value.trim() || "main",
+    token: document.getElementById("ghToken").value.trim()
+  };
+  try {
+    localStorage.setItem(DEVICE_CFG_KEY, JSON.stringify(cfg));
+    setStatus("Saved GitHub device config separately from stored files.");
+  } catch (e) {
+    setStatus("Could not save device config: " + e.message);
+  }
+}
+
+function clearDeviceCfg() {
+  try {
+    localStorage.removeItem(DEVICE_CFG_KEY);
+  } catch (e) {}
+  document.getElementById("ghRepo").value = DEFAULT_GITHUB_REPO;
+  document.getElementById("ghBranch").value = "main";
+  document.getElementById("ghToken").value = "";
+  setStatus("Cleared saved GitHub device config and in-memory token.");
+}
+
+function loadHashToken() {
+  const hash = window.location.hash;
+  if (!hash || !/^#token=/.test(hash)) return;
+  try {
+    const params = new URLSearchParams(hash.slice(1));
+    const token = params.get("token") || "";
+    if (token) {
+      document.getElementById("ghToken").value = token;
+      setStatus("Loaded one-time GitHub token from URL into memory. It was not saved to device config.");
+    }
+  } finally {
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+}
 
 function loadStore() {
   try {
@@ -349,6 +404,7 @@ function importDiskFile(ev) {
 }
 
 function exportPack() {
+  // Device GitHub credentials live under DEVICE_CFG_KEY and are intentionally excluded.
   const pack = {
     tru_forge_pack: 1,
     exported: new Date().toISOString(),
@@ -520,6 +576,8 @@ async function pushToGitHub() {
 }
 
 // boot
+loadDeviceCfg();
+loadHashToken();
 renderList();
 const keys = Object.keys(files);
 if (keys.length) openFile(keys.sort()[0]);
