@@ -7,7 +7,7 @@ Local code store & file maker for the TRU family.
 - Download real `.html` / `.js` / `.json` files
 - Share on iOS
 - Export / import a full pack as one JSON bundle
-- Optional direct push to your own GitHub repos (token stays in memory only)
+- Optional direct push to GitHub with device-local repo/branch/token config (stored separately from exported file packs); optional one-time URL-hash token loading
 
 **Zero backend. Zero external dependencies at runtime.**
 
